@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>环保小区物业费分析</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+:root {
+  --bg: #f5f7fa;
+  --card: #fff;
+  --text: #1a1a2e;
+  --sub: #6b7280;
+  --border: #e5e7eb;
+  --accent: #3b82f6;
+  --accent2: #10b981;
+  --accent3: #f59e0b;
+  --accent4: #ef4444;
+  --shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+[data-theme=dark] {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #f1f5f9;
+  --sub: #94a3b8;
+  --border: #334155;
+  --shadow: 0 2px 8px rgba(0,0,0,.4);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; transition: background .3s,color .3s; }
+header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; box-shadow:var(--shadow); }
+header h1 { font-size:18px; font-weight:700; }
+header span { font-size:12px; color:var(--sub); margin-left:8px; }
+#themeBtn { cursor:pointer; background:var(--border); border:none; border-radius:20px; padding:6px 14px; color:var(--text); font-size:13px; transition:background .2s; }
+#themeBtn:hover { background:var(--accent); color:#fff; }
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; padding:20px 24px 0; }
+.kpi { background:var(--card); border-radius:12px; padding:20px; box-shadow:var(--shadow); border-left:4px solid var(--accent); }
+.kpi:nth-child(2) { border-color:var(--accent2); }
+.kpi:nth-child(3) { border-color:var(--accent3); }
+.kpi:nth-child(4) { border-color:var(--accent4); }
+.kpi-label { font-size:12px; color:var(--sub); margin-bottom:6px; }
+.kpi-value { font-size:26px; font-weight:700; }
+.kpi-sub { font-size:11px; color:var(--sub); margin-top:4px; }
+.charts-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(560px,1fr)); gap:20px; padding:20px 24px 32px; }
+.chart-card { background:var(--card); border-radius:12px; box-shadow:var(--shadow); padding:16px; }
+.chart-card h2 { font-size:14px; font-weight:600; margin-bottom:12px; color:var(--sub); }
+.chart-box { width:100%; height:320px; }
+.chart-box.tall { height:400px; }
+footer { text-align:center; padding:16px; font-size:12px; color:var(--sub); }
+@media(max-width:640px){
+  .charts-grid { grid-template-columns:1fr; padding:12px; }
+  .kpi-grid { padding:12px; }
+  header { padding:12px 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>环保小区物业费分析<span id="dateRange"></span></h1></div>
+  <button id="themeBtn" onclick="toggleTheme()">🌙 深色</button>
+</header>
+
+<div class="kpi-grid">
+  <div class="kpi"><div class="kpi-label">总实收金额</div><div class="kpi-value" id="kv1">—</div><div class="kpi-sub">元</div></div>
+  <div class="kpi"><div class="kpi-label">总缴费笔数</div><div class="kpi-value" id="kv2">—</div><div class="kpi-sub">笔</div></div>
+  <div class="kpi"><div class="kpi-label">优惠券减免</div><div class="kpi-value" id="kv3">—</div><div class="kpi-sub">元</div></div>
+  <div class="kpi"><div class="kpi-label">沉睡房间数</div><div class="kpi-value" id="kv4">—</div><div class="kpi-sub">近12个月无缴费</div></div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-card" style="grid-column:1/-1">
+    <h2>月度实收趋势（线上 vs 线下）</h2>
+    <div class="chart-box tall" id="c1"></div>
+  </div>
+  <div class="chart-card">
+    <h2>年度各项目收入堆叠</h2>
+    <div class="chart-box" id="c2"></div>
+  </div>
+  <div class="chart-card">
+    <h2>各年线上/线下占比</h2>
+    <div class="chart-box" id="c4"></div>
+  </div>
+  <div class="chart-card" style="grid-column:1/-1">
+    <h2>每日缴费笔数热力图（2022-2026）</h2>
+    <div class="chart-box tall" id="c3"></div>
+  </div>
+  <div class="chart-card">
+    <h2>优惠券减免金额分布</h2>
+    <div class="chart-box" id="c5"></div>
+  </div>
+  <div class="chart-card">
+    <h2>月初(1-7日) vs 月中后 线上缴费笔数</h2>
+    <div class="chart-box" id="c6"></div>
+  </div>
+  <div class="chart-card">
+    <h2>各楼栋房间累计金额分布（箱线图）</h2>
+    <div class="chart-box" id="c7"></div>
+  </div>
+  <div class="chart-card">
+    <h2>缴费滞后月数分布</h2>
+    <div class="chart-box" id="c8"></div>
+  </div>
+  <div class="chart-card">
+    <h2>房间交易活跃度 vs 优惠券次数</h2>
+    <div class="chart-box" id="c9"></div>
+  </div>
+  <div class="chart-card">
+    <h2>电费月度分布</h2>
+    <div class="chart-box" id="c10"></div>
+  </div>
+</div>
+
+<footer>数据来源：环保小区物业费收款记录</footer>
+
+<script>
+let isDark = false;
+const charts = [];
+
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : '');
+  document.getElementById('themeBtn').textContent = isDark ? '☀️ 浅色' : '🌙 深色';
+  const theme = isDark ? 'dark' : 'light';
+  charts.forEach(c => c && c.setOption({ backgroundColor: 'transparent' }));
+  renderAll(window._data);
+}
+
+function fmt(n) {
+  if (n >= 1e8) return (n/1e8).toFixed(2) + '亿';
+  if (n >= 1e4) return (n/1e4).toFixed(1) + '万';
+  return n.toLocaleString();
+}
+
+function getThemeColors() {
+  return isDark
+    ? { bg: '#1e293b', text: '#f1f5f9', sub: '#94a3b8', axisLine: '#334155', splitLine: '#1e3a5f' }
+    : { bg: '#fff', text: '#1a1a2e', sub: '#6b7280', axisLine: '#e5e7eb', splitLine: '#f3f4f6' };
+}
+
+function baseAxis(tc) {
+  return {
+    axisLine: { lineStyle: { color: tc.axisLine } },
+    axisTick: { lineStyle: { color: tc.axisLine } },
+    axisLabel: { color: tc.sub },
+    splitLine: { lineStyle: { color: tc.splitLine } },
+  };
+}
+
+function initChart(id) {
+  const el = document.getElementById(id);
+  const c = echarts.init(el, null, { renderer: 'canvas' });
+  charts.push(c);
+  window.addEventListener('resize', () => c.resize());
+  return c;
+}
+
+function renderAll(d) {
+  const tc = getThemeColors();
+  const COLORS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316'];
+
+  // C1: 月度趋势
+  const c1 = initChart('c1');
+  c1.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+    legend: { data: ['线上', '线下'], textStyle: { color: tc.sub } },
+    grid: { left: 60, right: 20, top: 40, bottom: 60 },
+    xAxis: { type: 'category', data: d.monthly_trend.months, ...baseAxis(tc),
+      axisLabel: { color: tc.sub, rotate: 45, interval: 5 } },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub, formatter: v => fmt(v) } },
+    dataZoom: [{ type: 'slider', bottom: 0, height: 20, textStyle: { color: tc.sub } }],
+    series: [
+      { name: '线上', type: 'line', data: d.monthly_trend.online, smooth: true,
+        lineStyle: { width: 2 }, itemStyle: { color: COLORS[0] }, areaStyle: { opacity: .15 } },
+      { name: '线下', type: 'line', data: d.monthly_trend.offline, smooth: true,
+        lineStyle: { width: 2 }, itemStyle: { color: COLORS[1] }, areaStyle: { opacity: .15 } },
+    ],
+  });
+
+  // C2: 年度堆叠
+  const c2 = initChart('c2');
+  c2.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { textStyle: { color: tc.sub }, top: 0 },
+    grid: { left: 60, right: 20, top: 50, bottom: 40 },
+    xAxis: { type: 'category', data: d.yearly_items.years.map(String), ...baseAxis(tc) },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub, formatter: v => fmt(v) } },
+    series: d.yearly_items.series.map((s, i) => ({
+      name: s.name, type: 'bar', stack: 'total', data: s.data,
+      itemStyle: { color: COLORS[i % COLORS.length] },
+    })),
+  });
+
+  // C3: 热力图
+  const c3 = initChart('c3');
+  const heatYears = [...new Set(d.heatmap.map(r => r[0].slice(0,4)))].sort();
+  const maxVal = Math.max(...d.heatmap.map(r => r[1]));
+  c3.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { formatter: p => `${p.data[0]}: ${p.data[1]} 笔` },
+    visualMap: { min: 0, max: maxVal, calculable: true, orient: 'horizontal', left: 'center', bottom: 0,
+      textStyle: { color: tc.sub }, inRange: { color: ['#e0f2fe','#0284c7','#1e3a5f'] } },
+    calendar: heatYears.map((y, i) => ({
+      top: 40 + i * 70, left: 60, right: 20, range: y,
+      cellSize: ['auto', 14],
+      itemStyle: { borderColor: tc.axisLine },
+      dayLabel: { color: tc.sub, nameMap: 'ZH' },
+      monthLabel: { color: tc.sub, nameMap: 'ZH' },
+      yearLabel: { color: tc.text },
+    })),
+    series: heatYears.map((y, i) => ({
+      type: 'heatmap', coordinateSystem: 'calendar', calendarIndex: i,
+      data: d.heatmap.filter(r => r[0].startsWith(y)),
+    })),
+  });
+
+  // C4: 各年饼图（用柱状图展示占比更清晰）
+  const c4 = initChart('c4');
+  const pieYears = Object.keys(d.channel_pie).sort();
+  const onlineRatio = pieYears.map(y => {
+    const v = d.channel_pie[y];
+    const total = v['线上'] + v['线下'];
+    return total ? +((v['线上'] / total) * 100).toFixed(1) : 0;
+  });
+  const offlineRatio = pieYears.map(y => {
+    const v = d.channel_pie[y];
+    const total = v['线上'] + v['线下'];
+    return total ? +((v['线下'] / total) * 100).toFixed(1) : 0;
+  });
+  c4.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', formatter: params => {
+      return params[0].name + '<br>' + params.map(p => `${p.marker}${p.seriesName}: ${p.value}%`).join('<br>');
+    }},
+    legend: { textStyle: { color: tc.sub } },
+    grid: { left: 50, right: 20, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: pieYears, ...baseAxis(tc) },
+    yAxis: { type: 'value', max: 100, ...baseAxis(tc),
+      axisLabel: { color: tc.sub, formatter: v => v + '%' } },
+    series: [
+      { name: '线上', type: 'bar', stack: 'ratio', data: onlineRatio, itemStyle: { color: COLORS[0] } },
+      { name: '线下', type: 'bar', stack: 'ratio', data: offlineRatio, itemStyle: { color: COLORS[1] } },
+    ],
+  });
+
+  // C5: 优惠券直方图
+  const c5 = initChart('c5');
+  c5.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis' },
+    grid: { left: 60, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: d.coupon_hist.bins, ...baseAxis(tc) },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub } },
+    series: [{ type: 'bar', data: d.coupon_hist.counts, itemStyle: { color: COLORS[2] },
+      label: { show: true, position: 'top', color: tc.sub, fontSize: 11 } }],
+  });
+
+  // C6: 月初 vs 月中后
+  const c6 = initChart('c6');
+  c6.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { data: ['1-7日', '8日后'], textStyle: { color: tc.sub } },
+    grid: { left: 50, right: 20, top: 40, bottom: 60 },
+    xAxis: { type: 'category', data: d.coupon_compare.months, ...baseAxis(tc),
+      axisLabel: { color: tc.sub, rotate: 45, interval: 5 } },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub } },
+    dataZoom: [{ type: 'slider', bottom: 0, height: 20, textStyle: { color: tc.sub } }],
+    series: [
+      { name: '1-7日', type: 'bar', data: d.coupon_compare.early, itemStyle: { color: COLORS[0] } },
+      { name: '8日后', type: 'bar', data: d.coupon_compare.late, itemStyle: { color: COLORS[3] } },
+    ],
+  });
+
+  // C7: 箱线图
+  const c7 = initChart('c7');
+  c7.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'item', formatter: p => {
+      const v = p.data;
+      return `${p.name}<br>最小:${fmt(v[0])} Q1:${fmt(v[1])} 中位:${fmt(v[2])} Q3:${fmt(v[3])} 最大:${fmt(v[4])}`;
+    }},
+    grid: { left: 70, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: d.room_box.buildings, ...baseAxis(tc) },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub, formatter: v => fmt(v) } },
+    series: [{ type: 'boxplot', data: d.room_box.data, itemStyle: { color: COLORS[4], borderColor: COLORS[4] } }],
+  });
+
+  // C8: 滞后月数
+  const c8 = initChart('c8');
+  c8.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis' },
+    grid: { left: 60, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: d.lag_bar.lags.map(v => v + '个月'), ...baseAxis(tc) },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub } },
+    series: [{ type: 'bar', data: d.lag_bar.counts, itemStyle: { color: COLORS[5] } }],
+  });
+
+  // C9: 散点图
+  const c9 = initChart('c9');
+  c9.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'item', formatter: p => `交易次数: ${p.data[0]}<br>优惠券次数: ${p.data[1]}` },
+    grid: { left: 60, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'value', name: '交易次数', ...baseAxis(tc), nameTextStyle: { color: tc.sub } },
+    yAxis: { type: 'value', name: '优惠券次数', ...baseAxis(tc), nameTextStyle: { color: tc.sub } },
+    series: [{ type: 'scatter', data: d.scatter, symbolSize: 6,
+      itemStyle: { color: COLORS[6], opacity: .7 } }],
+  });
+
+  // C10: 电费月度
+  const c10 = initChart('c10');
+  c10.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis' },
+    grid: { left: 70, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: d.elec_season.months.map(m => m + '月'), ...baseAxis(tc) },
+    yAxis: { type: 'value', ...baseAxis(tc), axisLabel: { color: tc.sub, formatter: v => fmt(v) } },
+    series: [{ type: 'bar', data: d.elec_season.amounts, itemStyle: { color: COLORS[2] },
+      label: { show: true, position: 'top', color: tc.sub, fontSize: 10, formatter: p => fmt(p.value) } }],
+  });
+}
+
+fetch('data/data.json')
+  .then(r => r.json())
+  .then(d => {
+    window._data = d;
+    // KPI
+    document.getElementById('kv1').textContent = fmt(d.summary.total_revenue);
+    document.getElementById('kv2').textContent = d.summary.total_count.toLocaleString();
+    document.getElementById('kv3').textContent = fmt(d.summary.total_coupon);
+    document.getElementById('kv4').textContent = d.summary.sleeping_rooms;
+    document.getElementById('dateRange').textContent =
+      ` · ${d.summary.date_range[0]} ~ ${d.summary.date_range[1]}`;
+    renderAll(d);
+  })
+  .catch(e => {
+    document.body.innerHTML = '<p style="padding:40px;color:red">加载数据失败，请确认 data/data.json 存在并通过 HTTP 服务访问。</p>';
+    console.error(e);
+  });
+</script>
+</body>
+</html>
